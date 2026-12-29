@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>QO‘QON DRIVE — Beta 0.2</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fc4e2;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:12px;left:12px;color:#fff;background:#071522dc;padding:11px 14px;border:1px solid #ffffff45;border-radius:12px;pointer-events:none}
+#hud strong{display:block;font-size:19px;letter-spacing:2px}#hud small{color:#c5d9e8}#speed{font-size:23px;font-weight:bold;margin-top:4px}
+#hint{position:absolute;top:13px;right:12px;color:white;background:#071522cc;padding:9px 12px;border-radius:10px;font-size:12px;text-align:right;pointer-events:none}
+#controls{position:absolute;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none}
+.group{display:flex;gap:9px;pointer-events:auto}.ctrl{width:62px;height:62px;border-radius:17px;border:1px solid #ffffff90;background:#071522d9;color:white;font-size:24px;font-weight:bold;touch-action:none}
+.gas{background:#087b50e8}.brake{background:#a52d32e8}
+#start{position:absolute;inset:0;display:grid;place-items:center;background:#0613219c;color:white;text-align:center}
+.panel{padding:26px;border:1px solid #ffffff55;background:#0b1b2df2;border-radius:18px;max-width:430px;margin:18px;box-shadow:0 16px 60px #0007}
+.panel h1{letter-spacing:4px;margin:0 0 9px;font-size:30px}.panel p{color:#d0dfeb;line-height:1.5}
+#go{border:0;border-radius:12px;background:#19a875;color:white;font-weight:bold;padding:15px 26px;font-size:16px;cursor:pointer;touch-action:manipulation}
+#go:active{transform:scale(.97);background:#12865e}
+@media(max-width:600px){#hint{max-width:150px;font-size:10px}.ctrl{width:57px;height:57px}.panel{padding:22px}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud"><strong>QO‘QON DRIVE</strong><small>OPEN WORLD · BETA 0.2</small><div id="speed">0 km/soat</div></div>
+<div id="hint">WASD yoki ← ↑ → ↓<br>Telefon: pastdagi tugmalar</div>
+<div id="controls">
+ <div class="group"><button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="right">▶</button></div>
+ <div class="group"><button class="ctrl brake" data-key="brake">Ⅱ</button><button class="ctrl gas" data-key="gas">▲</button></div>
+</div>
+<div id="start"><div class="panel"><h1>QO‘QON DRIVE</h1><b>Qo‘qon shahrida haydash — beta demo</b><p>O‘yinni boshlash tugmasini bosing. Mashinani yo‘l bo‘ylab boshqaring.</p><button id="go" type="button">O‘YINNI BOSHLASH</button></div></div>
+<script>
+(function(){
+const canvas=document.getElementById('view'),ctx=canvas.getContext('2d');
+const speedEl=document.getElementById('speed'),overlay=document.getElementById('start');
+let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio||1,2);
+function resize(){W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const keys={};let started=false,speed=0,steer=0,roadOffset=0,carX=0,last=0;
+function startGame(){started=true;overlay.style.display='none';}
+document.getElementById('go').addEventListener('click',startGame);
+document.getElementById('go').addEventListener('touchend',e=>{e.preventDefault();startGame()},{passive:false});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{
+ const k=b.dataset.key;
+ const down=e=>{e.preventDefault();keys[k]=true},up=e=>{e.preventDefault();keys[k]=false};
+ b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);
+});
+function poly(points,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let p of points.slice(1))ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill()}
+function drawCar(){
+ const x=W/2+carX*W*.22,y=H*.79,s=Math.min(W/420,1.35);
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ ctx.fillStyle='#17232b88';ctx.beginPath();ctx.ellipse(0,12,65,18,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#14191e';ctx.fillRect(-57,-38,17,52);ctx.fillRect(40,-38,17,52);ctx.fillRect(-53,17,15,31);ctx.fillRect(38,17,15,31);
+ poly([[-49,30],[-57,7],[-48,-44],[-35,-66],[35,-66],[48,-44],[57,7],[49,30]],'#147ac6');
+ poly([[-42,-34],[-31,-59],[31,-59],[42,-34],[37,-13],[-37,-13]],'#203d50');
+ poly([[-30,-56],[30,-56],[37,-35],[-37,-35]],'#83b5ca');
+ poly([[-39,-8],[39,-8],[47,24],[-47,24]],'#168be0');
+ ctx.fillStyle='#fff2bd';ctx.fillRect(-43,17,17,7);ctx.fillRect(26,17,17,7);
+ ctx.fillStyle='#d82f32';ctx.fillRect(-45,-5,8,9);ctx.fillRect(37,-5,8,9);
+ ctx.fillStyle='#aab6bf';ctx.fillRect(-8,22,16,3);ctx.restore();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#79b7dc');sky.addColorStop(.58,'#d8e5d9');sky.addColorStop(1,'#809b6b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ poly([[0,H*.48],[W*.13,H*.34],[W*.28,H*.45],[W*.45,H*.31],[W*.62,H*.44],[W*.8,H*.32],[W,H*.46],[W,H*.63],[0,H*.63]],'#7b9a7b');
+ ctx.fillStyle='#769568';ctx.fillRect(0,H*.48,W,H*.52);
+ for(let side of [-1,1])for(let i=0;i<11;i++){
+   let t=((i/11+roadOffset*.13)%1),y=H*(.42+t*.58),scale=.12+t*1.05;
+   let x=W/2+side*(W*.17+t*W*.43),bw=(35+(i%3)*15)*scale,bh=(55+(i%4)*15)*scale;
+   ctx.fillStyle=['#d7c5a4','#c9b18c','#e4d7bc','#c6c1ac'][i%4];ctx.fillRect(x-bw/2,y-bh,bw,bh);
+   ctx.fillStyle='#617b86';for(let wx=-1;wx<=1;wx++)ctx.fillRect(x+wx*bw*.25-2*scale,y-bh*.7,5*scale,9*scale);
+   ctx.fillStyle='#987653';ctx.fillRect(x-bw*.55,y-bh-3*scale,bw*1.1,4*scale);
+ }
+ poly([[W*.46,H*.43],[W*.54,H*.43],[W*.94,H],[W*.06,H]],'#343b40');
+ poly([[W*.455,H*.43],[W*.46,H*.43],[W*.08,H],[W*.06,H]],'#d2c4a2');
+ poly([[W*.54,H*.43],[W*.545,H*.43],[W*.94,H],[W*.92,H]],'#d2c4a2');
+ for(let i=0;i<12;i++){let t=((i/12+roadOffset*.23)%1),half=2+t*5,y=H*(.44+t*.58),len=5+t*30;ctx.fillStyle='#f3e9c9';ctx.fillRect(W/2-half,y,half*2,len)}
+ for(let side of [-1,1])for(let i=0;i<8;i++){
+   let t=((i/8+roadOffset*.17)%1),y=H*(.43+t*.55),x=W/2+side*(W*.13+t*W*.45),r=3+t*19;
+   ctx.fillStyle='#65472f';ctx.fillRect(x-r*.12,y-r*.2,r*.24,r);
+   ctx.fillStyle='#347447';ctx.beginPath();ctx.arc(x,y-r*.65,r,0,Math.PI*2);ctx.fill();
+ }
+ drawCar();
+}
+function loop(ts){let dt=Math.min((ts-last)/1000||0,.04);last=ts;
+ if(started){
+  const gas=keys.w||keys.arrowup||keys.gas,brake=keys.s||keys.arrowdown||keys.brake;
+  if(gas)speed=Math.min(speed+24*dt,42);else if(brake)speed=Math.max(speed-40*dt,0);else speed=Math.max(0,speed-5*dt);
+  const l=keys.a||keys.arrowleft||keys.left,r=keys.d||keys.arrowright||keys.right;
+  steer+=((r?1:0)-(l?1:0)-steer)*Math.min(1,dt*5);
+  carX=Math.max(-.9,Math.min(.9,carX+steer*dt*(.35+speed*.018)));
+  roadOffset+=speed*dt*.025;speedEl.textContent=Math.round(speed*3.6)+' km/soat';
+ }
+ draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
