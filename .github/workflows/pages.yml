@@ -1,4 +1,5 @@
 name: Deploy QO'QON DRIVE to GitHub Pages
+# Static HTML site deployment; no Jekyll build is required.
 
 on:
   push:
