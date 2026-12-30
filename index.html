@@ -45,6 +45,35 @@ box(1.25,.18,.12,black,0,.56,1.9,root);box(1.25,.18,.12,black,0,.56,-1.9,root);
 box(.68,.2,.05,black,0,.78,1.94,root);for(let i=-2;i<=2;i++)box(.025,.14,.04,chrome,i*.13,.78,1.98,root);
 for(const x of [-.99,.99])for(const z of [-1.22,1.22]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.22,20),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.48,z);w.castShadow=true;root.add(w);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.235,16),chrome);hub.rotation.z=Math.PI/2;hub.position.set(x*1.01,.48,z);root.add(hub);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.245,12),black);cap.rotation.z=Math.PI/2;cap.position.set(x*1.02,.48,z);root.add(cap)}
 return root}
+
+// Fetch a compact OpenStreetMap road/building extract for central Kokand.
+// Attribution is displayed in the map panel; geometry is simplified client-side.
+async function loadKokandMap(){
+ const q='[out:json][timeout:25];(way["highway"](40.515,70.925,40.545,70.965);way["building"](40.515,70.925,40.545,70.965););out geom;';
+ const url='https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q);
+ try{
+  const r=await fetch(url);if(!r.ok)throw new Error('OSM');const data=await r.json();
+  const roads=new THREE.Group(),buildings=new THREE.Group(),baseLat=40.53,baseLon=70.945,scale=90000;
+  const xy=p=>({x:(p.lon-baseLon)*scale*Math.cos(baseLat*Math.PI/180),z:-(p.lat-baseLat)*scale});
+  for(const el of data.elements||[]){
+   if(!el.geometry||el.geometry.length<2)continue;
+   if(el.tags&&el.tags.highway){
+    const pts=el.geometry.map(xy),roadMat=new THREE.LineBasicMaterial({color:el.tags.highway==='primary'?0xd8c39a:0x777d7e,transparent:true,opacity:.9});
+    const verts=[];for(const p of pts)verts.push(p.x,.09,p.z);
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));roads.add(new THREE.Line(g,roadMat));
+   }else if(el.tags&&el.tags.building){
+    const pts=el.geometry.map(xy);let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+    for(const p of pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z)}
+    const w=maxX-minX,d=maxZ-minZ;if(w<3||d<3||w>80||d>80)continue;
+    const h=5+(el.id%5)*1.5,m=mat([0xd8c6a3,0xc9b18f,0xe5dcc7,0xc5c5b7][el.id%4]);
+    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set((minX+maxX)/2,h/2,(minZ+maxZ)/2);b.castShadow=true;b.receiveShadow=true;buildings.add(b);
+   }
+  }
+  scene.add(roads);scene.add(buildings);
+  panel('Qo‘qon xaritasi','<p>OpenStreetMap yo‘l va bino ma’lumotlari yuklandi.</p><p style="font-size:11px;color:#b8cbd8">© OpenStreetMap contributors · ODbL</p>');
+ }catch(e){panel('Qo‘qon xaritasi','<p>Xarita ma’lumotini yuklab bo‘lmadi. Internet yoki OSM serverini tekshiring.</p><p style="font-size:11px">© OpenStreetMap contributors</p>')}
+}
+
 function init(){
 scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9e8);scene.fog=new THREE.Fog(0x91c9e8,75,250);
 camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,500);camera.position.set(0,6,11);
@@ -90,7 +119,7 @@ $('garagebtn').onclick=()=>panel('Garaj','<div class="wallet">Sizning avtomobili
 $('missionbtn').onclick=()=>panel('Ishlar va missiyalar','<div class="wallet">Ish haqi<strong>25 000 so‘m</strong></div><p>Shahar bo‘ylab 1 km masofa yuring va mukofot oling.</p><p>Joriy masofa: <b>'+dist.toFixed(2)+' km</b></p><button class="appbtn" id="claimjob" '+(dist<1||missionClaimed?'disabled style="opacity:.45"':'')+'>Mukofotni olish</button><div class="line"><span>Bajarilgan topshiriqlar</span><b>'+completed+'</b></div>');
 $('weatherbtn').onclick=async()=>{panel('Qo‘qon ob-havosi','<p>Haqiqiy ob-havo yuklanmoqda…</p>');try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=40.5286&longitude=70.9428&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,snowfall,weather_code,wind_speed_10m&timezone=Asia%2FTashkent');if(!r.ok)throw new Error('API');const j=await r.json(),v=j.current,labels={0:'Ochiq osmon',1:'Asosan ochiq',2:'Qisman bulutli',3:'Bulutli',45:'Tuman',48:'Qirovli tuman',51:'Mayda yomg‘ir',61:'Yomg‘ir',63:'O‘rtacha yomg‘ir',65:'Kuchli yomg‘ir',71:'Qor',73:'O‘rtacha qor',75:'Kuchli qor',80:'Jala',95:'Momaqaldiroq'};panel('Qo‘qon ob-havosi','<div class="wallet">Hozirgi harorat<strong>'+v.temperature_2m+'°C</strong></div><div class="line"><span>Holat</span><b>'+(labels[v.weather_code]||'Ob-havo')+'</b></div><div class="line"><span>His qilinadi</span><b>'+v.apparent_temperature+'°C</b></div><div class="line"><span>Namlik</span><b>'+v.relative_humidity_2m+'%</b></div><div class="line"><span>Yog‘ingarchilik</span><b>'+v.precipitation+' mm</b></div><div class="line"><span>Shamol</span><b>'+v.wind_speed_10m+' km/soat</b></div><p style="font-size:11px;color:#b8cbd8">Manba: Open-Meteo · Qo‘qon</p>')}catch(e){panel('Ob-havo','<p>Ob-havo ma’lumotini hozir olib bo‘lmadi. Internet aloqasini tekshiring.</p>')}};
 $('closepanel').onclick=()=>$('phonepanel').style.display='none';
-$('panelbody').addEventListener('click',e=>{if(e.target.id==='pbank')$('bankbtn').click();if(e.target.id==='pjob')$('missionbtn').click();if(e.target.id==='pgarage')$('garagebtn').click();if(e.target.id==='pmap')panel('Xarita','<p>Hozircha Qo‘qon markazining soddalashtirilgan yo‘l xaritasi.</p>');if(e.target.id==='claimjob'&&dist>=1&&!missionClaimed){missionClaimed=true;completed++;localStorage.setItem('qoqon_jobs',String(completed));addReward(25000,'Missiya mukofoti')}if(e.target.dataset.color){carColor=Number(e.target.dataset.color);localStorage.setItem('qoqon_carcolor',String(carColor));if(player){scene.remove(player);player=makeCar(carColor);player.position.set(0,0,4);scene.add(player)}panel('Garaj','<p>Avtomobil rangi saqlandi!</p>')}});
+$('panelbody').addEventListener('click',e=>{if(e.target.id==='pbank')$('bankbtn').click();if(e.target.id==='pjob')$('missionbtn').click();if(e.target.id==='pgarage')$('garagebtn').click();if(e.target.id==='pmap'){if(!scene){panel('Xarita','<p>Xaritani ko‘rish uchun avval o‘yinni boshlang.</p>')}else loadKokandMap();}if(e.target.id==='claimjob'&&dist>=1&&!missionClaimed){missionClaimed=true;completed++;localStorage.setItem('qoqon_jobs',String(completed));addReward(25000,'Missiya mukofoti')}if(e.target.dataset.color){carColor=Number(e.target.dataset.color);localStorage.setItem('qoqon_carcolor',String(carColor));if(player){scene.remove(player);player=makeCar(carColor);player.position.set(0,0,4);scene.add(player)}panel('Garaj','<p>Avtomobil rangi saqlandi!</p>')}});
 
 function toast(){const t=$('toast');t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,650)}
 function spawnTraffic(){const car=makeCar([0xc33b32,0xe0b33c,0xe8e8df,0x287c5c,0x5b68b8][Math.floor(Math.random()*5)]);car.scale.setScalar(.9);car.position.set((Math.floor(Math.random()*3)-1)*4.2,.02,-115);scene.add(car);traffic.push(car)}
