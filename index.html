@@ -21,7 +21,7 @@
 #phonepanel .line{padding:10px 0;border-bottom:1px solid #ffffff25;font-size:13px;display:flex;justify-content:space-between;gap:8px}
 @media(max-width:600px){#appbar{top:8px;right:8px;max-width:48%;gap:4px}.appbtn{padding:8px;font-size:11px}#phonepanel{top:65px;right:8px;bottom:85px}}
 </style></head><body>
-<div id="hud"><strong>QO‘QON DRIVE</strong><small>3D CITY · BETA 0.4</small><div id="stats"><span>TEZLIK<b id="speed">0 km/soat</b></span><span>MASOFA<b id="distance">0.0 km</b></span><span>TANGA<b id="coins">0</b></span></div></div>
+<div id="hud"><strong>QO‘QON DRIVE</strong><small>3D CITY · BETA 0.6</small><div id="stats"><span>TEZLIK<b id="speed">0 km/soat</b></span><span>MASOFA<b id="distance">0.0 km</b></span><span>TANGA<b id="coins">0</b></span></div></div>
 <div id="appbar"><button class="appbtn" id="phonebtn">📱 TELEFON</button><button class="appbtn" id="bankbtn">💳 BANK</button><button class="appbtn" id="garagebtn">🚗 GARAJ</button><button class="appbtn" id="missionbtn">🎯 MISSIYA</button></div>
 <div id="phonepanel"><button class="close" id="closepanel">Yopish ✕</button><h2 id="paneltitle">Telefon</h2><div id="panelbody"></div></div>
 <div id="hint">WASD / ← ↑ → ↓<br>Telefon: pastdagi tugmalar<br>Shahar bo‘ylab haydang!</div><div id="toast">+1 tanga!</div>
@@ -32,14 +32,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 (()=> {
-const $=id=>document.getElementById(id), keys={};let scene,camera,renderer,player,clock,active=false,speed=0,steer=0,dist=0,coins=0,spawn=0,toastTimer=0,traffic=[],pickups=[],roadMarks=[],world=[],vehicleTemplate=null,missionClaimed=false;
+const $=id=>document.getElementById(id), keys={};let scene,camera,renderer,player,clock,active=false,speed=0,steer=0,dist=0,coins=0,spawn=0,toastTimer=0,traffic=[],pickups=[],roadMarks=[],world=[],missionClaimed=false;
 let wallet=Number(localStorage.getItem('qoqon_wallet')||250000), completed=Number(localStorage.getItem('qoqon_jobs')||0), carColor=Number(localStorage.getItem('qoqon_carcolor')||0x087ed0);
 function mat(color,rough=.85){return new THREE.MeshStandardMaterial({color,roughness:rough})}
 function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-function makeCar(color){const root=new THREE.Group();if(vehicleTemplate){const model=vehicleTemplate.clone(true);model.rotation.y=Math.PI;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});root.add(model);return root}const body=mat(color,.45),glass=mat(0x17384b,.25),black=mat(0x151a1e),light=mat(0xffe8a8),red=mat(0xd62f2f);
-box(1.8,.48,3.5,body,0,.72,0,root);box(1.48,.68,1.65,glass,0,1.23,-.22,root);box(1.55,.16,1.0,body,0,1.03,1.08,root);
-for(const x of [-.93,.93])for(const z of [-1.12,1.12]){const w=box(.22,.62,.72,black,x,.48,z,root);w.rotation.z=.04}
-for(const x of [-.58,.58]){box(.28,.16,.08,light,x,.73,1.77,root);box(.28,.16,.08,red,x,.73,-1.77,root)}
+function makeCar(color){const root=new THREE.Group(),body=mat(color,.34),glass=mat(0x102b3d,.18),black=mat(0x101418),rubber=mat(0x17191b),chrome=new THREE.MeshStandardMaterial({color:0xb9c4c9,metalness:.8,roughness:.24}),lamp=new THREE.MeshStandardMaterial({color:0xffedbd,emissive:0xffb84b,emissiveIntensity:.45}),tail=mat(0xb51f24);
+box(1.92,.5,3.75,body,0,.72,0,root);box(1.82,.22,1.0,body,0,1.02,1.28,root);box(1.78,.18,.92,body,0,1.0,-1.35,root);
+box(1.48,.65,1.72,glass,0,1.28,-.16,root);box(1.55,.09,1.05,body,0,1.62,-.18,root);
+box(1.42,.07,.12,black,0,1.60,.78,root);box(1.42,.07,.12,black,0,1.60,-1.05,root);
+for(const x of [-.98,.98]){box(.12,.18,.48,body,x,1.12,.2,root);box(.22,.13,.32,glass,x*1.08,1.19,.22,root);box(.08,.1,.48,chrome,x,1.02,1.55,root)}
+for(const x of [-.65,.65]){box(.34,.17,.08,lamp,x,.77,1.91,root);box(.3,.16,.08,tail,x,.77,-1.91,root)}
+box(1.25,.18,.12,black,0,.56,1.9,root);box(1.25,.18,.12,black,0,.56,-1.9,root);
+box(.68,.2,.05,black,0,.78,1.94,root);for(let i=-2;i<=2;i++)box(.025,.14,.04,chrome,i*.13,.78,1.98,root);
+for(const x of [-.99,.99])for(const z of [-1.22,1.22]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.22,20),rubber);w.rotation.z=Math.PI/2;w.position.set(x,.48,z);w.castShadow=true;root.add(w);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.235,16),chrome);hub.rotation.z=Math.PI/2;hub.position.set(x*1.01,.48,z);root.add(hub);const cap=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.245,12),black);cap.rotation.z=Math.PI/2;cap.position.set(x*1.02,.48,z);root.add(cap)}
 return root}
 function init(){
 scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9e8);scene.fog=new THREE.Fog(0x91c9e8,75,250);
@@ -56,6 +61,13 @@ for(let side of [-1,1])for(let i=0;i<27;i++){
  let z=-i*12-8,x=side*(13+Math.random()*15),w=5+Math.random()*7,h=4+Math.random()*10,d=6+Math.random()*7;
  let building=box(w,h,d,mat(palettes[i%palettes.length]),x,h/2,z);world.push(building);
  box(w*1.06,.35,d*1.04,mat(0x80694f),x,h+.12,z);
+ // More recognisable Kokand street frontage: doors, shop signs and balconies
+ const front=z+d/2+.09;
+ box(1.05,1.75,.12,mat(0x70513a),x-w*.22,.92,front);
+ box(.72,1.1,.035,mat(0x355b6c,.32),x+w*.22,1.2,front+.07);
+ if(i%3===0){box(w*.78,.48,.18,mat(0x174b62),x,Math.min(h-1,3.2),front+.18);box(w*.72,.035,.2,mat(0xe8d4a2),x,Math.min(h-1,3.2)+.22,front+.19)}
+ if(i%4===1&&h>7){box(w*.7,.12,.8,mat(0x9b876b),x,4.1,front+.38);for(let bx=-w*.28;bx<=w*.28;bx+=.55)box(.045,.55,.045,mat(0x4a5357),x+bx,4.4,front+.75)}
+
  const windowMat=mat(0x527080,.38);
  for(let yy=1.6;yy<h-1;yy+=2.2)for(let xx=-w/2+1;xx<w/2-.5;xx+=1.8)box(.85,1.05,.08,windowMat,x+xx,yy,z+d/2+.045);
  // trees and street lamps
@@ -64,7 +76,6 @@ for(let side of [-1,1])for(let i=0;i<27;i++){
 }
 player=makeCar(carColor);player.position.set(0,0,4);scene.add(player);
 const asphalt=document.createElement('canvas');asphalt.width=512;asphalt.height=512;const ax=asphalt.getContext('2d');ax.fillStyle='#45494b';ax.fillRect(0,0,512,512);for(let i=0;i<16000;i++){const v=55+Math.random()*55;ax.fillStyle='rgba('+v+','+v+','+v+','+(Math.random()*.22)+')';const x=Math.random()*512,y=Math.random()*512,s=Math.random()*2+.3;ax.fillRect(x,y,s,s)}const roadTex=new THREE.CanvasTexture(asphalt);roadTex.wrapS=roadTex.wrapT=THREE.RepeatWrapping;roadTex.repeat.set(1,18);road.material.map=roadTex;road.material.color.set(0xffffff);road.material.needsUpdate=true;
-const loader=new GLTFLoader();loader.load('https://cdn.3dassets.dev/assets/32487/v1/model.glb',g=>{vehicleTemplate=g.scene;const old=player;player=makeCar(carColor);player.position.copy(old.position);player.rotation.copy(old.rotation);scene.remove(old);scene.add(player);for(let i=0;i<traffic.length;i++){const oldCar=traffic[i],p=oldCar.position.clone();scene.remove(oldCar);const n=makeCar(0xffffff);n.scale.setScalar(.9);n.position.copy(p);scene.add(n);traffic[i]=n}$('toast').textContent='Realistik 3D avtomobil yuklandi';toast()},undefined,err=>console.warn('3D model yuklanmadi, zaxira mashina ishlatiladi',err));
 clock=new THREE.Clock();addEventListener('resize',resize);
 }
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8))}
