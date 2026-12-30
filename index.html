@@ -10,8 +10,20 @@
 .panel{max-width:470px;margin:18px;padding:28px;border:1px solid #ffffff55;border-radius:22px;background:#081a2aee;box-shadow:0 20px 70px #0008}.panel h1{font-size:31px;letter-spacing:4px;margin:0 0 8px}.panel p{color:#d3e1eb;line-height:1.5}.primary{border:0;border-radius:13px;background:#18a875;color:white;padding:15px 26px;font-weight:bold;font-size:16px;cursor:pointer}.sub{font-size:12px;color:#a9c1d2;margin-top:13px}
 #toast{position:fixed;top:105px;left:50%;transform:translateX(-50%);padding:9px 14px;border-radius:12px;background:#071827df;color:#fff;font-weight:bold;opacity:0;transition:opacity .2s;pointer-events:none}
 @media(max-width:600px){#hud{top:8px;left:8px;padding:9px 11px}#hud strong{font-size:15px}#stats{gap:10px}#stats b{font-size:16px}#hint{right:8px;top:8px;font-size:9px;max-width:132px}.ctrl{width:56px;height:56px}.panel{padding:22px}}
+
+#appbar{position:fixed;top:14px;right:14px;display:flex;gap:7px;z-index:4;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
+.appbtn{border:1px solid #ffffff55;border-radius:11px;padding:10px 12px;background:#075a9c;color:white;font-weight:bold;box-shadow:0 4px 14px #0003}
+#phonepanel{position:fixed;right:14px;top:70px;bottom:92px;width:min(310px,calc(100vw - 28px));background:#09263bea;color:white;border:2px solid #ffffff55;border-radius:22px;padding:14px;z-index:5;display:none;overflow:auto;box-shadow:0 15px 50px #0007}
+#phonepanel h2{margin:3px 0 12px;font-size:20px}#phonepanel .wallet{padding:16px;border-radius:14px;background:linear-gradient(130deg,#0872b9,#102e52);margin-bottom:12px}
+#phonepanel .wallet strong{font-size:24px;display:block;margin-top:5px}
+.appgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.appgrid button{background:#124a70;color:white;border:1px solid #ffffff30;border-radius:12px;padding:13px 7px;font-weight:bold}
+#phonepanel .close{float:right;background:#8a2730;color:white;border:0;border-radius:9px;padding:7px 11px}
+#phonepanel .line{padding:10px 0;border-bottom:1px solid #ffffff25;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+@media(max-width:600px){#appbar{top:8px;right:8px;max-width:48%;gap:4px}.appbtn{padding:8px;font-size:11px}#phonepanel{top:65px;right:8px;bottom:85px}}
 </style></head><body>
 <div id="hud"><strong>QO‘QON DRIVE</strong><small>3D CITY · BETA 0.4</small><div id="stats"><span>TEZLIK<b id="speed">0 km/soat</b></span><span>MASOFA<b id="distance">0.0 km</b></span><span>TANGA<b id="coins">0</b></span></div></div>
+<div id="appbar"><button class="appbtn" id="phonebtn">📱 TELEFON</button><button class="appbtn" id="bankbtn">💳 BANK</button><button class="appbtn" id="garagebtn">🚗 GARAJ</button><button class="appbtn" id="missionbtn">🎯 MISSIYA</button></div>
+<div id="phonepanel"><button class="close" id="closepanel">Yopish ✕</button><h2 id="paneltitle">Telefon</h2><div id="panelbody"></div></div>
 <div id="hint">WASD / ← ↑ → ↓<br>Telefon: pastdagi tugmalar<br>Shahar bo‘ylab haydang!</div><div id="toast">+1 tanga!</div>
 <div id="controls"><div class="group"><button class="ctrl" data-key="left">◀</button><button class="ctrl" data-key="right">▶</button></div><div class="group"><button class="ctrl brake" data-key="brake">Ⅱ</button><button class="ctrl gas" data-key="gas">▲</button></div></div>
 <div id="overlay"><div class="panel"><h1>QO‘QON DRIVE</h1><b>3D shahar haydash simulyatori</b><p>Endi shahar, yo‘l, daraxtlar va avtomobillar uch o‘lchamli muhitda. Tangalarni yig‘ing va tirbandlikdan ehtiyot bo‘ling.</p><button class="primary" id="start">O‘YINNI BOSHLASH</button><div class="sub">W / ↑ — gaz · S / ↓ — tormoz · A/D yoki ←/→ — burilish</div></div></div>
@@ -19,6 +31,7 @@
 <script>
 (()=> {
 const $=id=>document.getElementById(id), keys={};let scene,camera,renderer,player,clock,active=false,speed=0,steer=0,dist=0,coins=0,spawn=0,toastTimer=0,traffic=[],pickups=[],roadMarks=[],world=[];
+let wallet=Number(localStorage.getItem('qoqon_wallet')||250000), completed=Number(localStorage.getItem('qoqon_jobs')||0), carColor=Number(localStorage.getItem('qoqon_carcolor')||0x087ed0);
 function mat(color,rough=.85){return new THREE.MeshStandardMaterial({color,roughness:rough})}
 function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function makeCar(color){const root=new THREE.Group(),body=mat(color,.45),glass=mat(0x17384b,.25),black=mat(0x151a1e),light=mat(0xffe8a8),red=mat(0xd62f2f);
@@ -47,12 +60,23 @@ for(let side of [-1,1])for(let i=0;i<27;i++){
  if(i%2===0){const trunk=box(.35,2,.35,mat(0x6b4b31),side*(10.2+Math.random()*2),1,z-2);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.5,10,8),mat(0x39734a));crown.position.set(trunk.position.x,3.1,z-2);crown.castShadow=true;scene.add(crown);world.push(trunk,crown)}
  if(i%3===0){box(.13,4,.13,mat(0x454d52),side*9.5,2,z-5);const lamp=box(.8,.12,.35,mat(0xf7e5b0),side*9.5,4,z-5);world.push(lamp)}
 }
-player=makeCar(0x087ed0);player.position.set(0,0,4);scene.add(player);
+player=makeCar(carColor);player.position.set(0,0,4);scene.add(player);
 clock=new THREE.Clock();addEventListener('resize',resize);
 }
 function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8))}
 function reset(){speed=0;steer=0;dist=0;coins=0;spawn=0;traffic.forEach(o=>scene.remove(o));pickups.forEach(o=>scene.remove(o));traffic=[];pickups=[];player.position.x=0;player.position.z=4;player.rotation.y=0;active=true;$('overlay').style.display='none';hud()}
+function money(n){return new Intl.NumberFormat('uz-UZ').format(n)+' so‘m'}
 function hud(){$('speed').textContent=Math.round(speed*3.6)+' km/soat';$('distance').textContent=dist.toFixed(1)+' km';$('coins').textContent=coins}
+function panel(title,html){$('paneltitle').textContent=title;$('panelbody').innerHTML=html;$('phonepanel').style.display='block'}
+function saveWallet(){localStorage.setItem('qoqon_wallet',String(wallet))}
+function addReward(amount,label){wallet+=amount;saveWallet();panel('Bank', '<div class="wallet">Hamyon<strong>'+money(wallet)+'</strong></div><p>'+label+': <b style="color:#78e2a9">+'+money(amount)+'</b></p><p>Mukofot hisobingizga saqlandi.</p>')}
+$('phonebtn').onclick=()=>panel('Telefon','<div class="wallet">QO‘QON DRIVE HAMYONI<strong>'+money(wallet)+'</strong></div><div class="appgrid"><button id="pbank">💳 Bank</button><button id="pjob">🎯 Ishlar</button><button id="pgarage">🚗 Garaj</button><button id="pmap">🗺 Xarita</button></div>');
+$('bankbtn').onclick=()=>panel('Bank','<div class="wallet">Hamyon<strong>'+money(wallet)+'</strong></div><div class="line"><span>Kunlik mukofotlar</span><b>+25 000 so‘m</b></div><div class="line"><span>Bajarilgan ishlar</span><b>'+completed+'</b></div><p>Balans ushbu qurilmada saqlanadi.</p>');
+$('garagebtn').onclick=()=>panel('Garaj','<div class="wallet">Sizning avtomobilingiz<strong>QO‘QON SEDAN</strong></div><p>Rang tanlang:</p><div class="appgrid"><button data-color="887520">🔵 Ko‘k</button><button data-color="12632236">🔴 Qizil</button><button data-color="14803425">⚪ Oq</button><button data-color="2375722">🟢 Yashil</button></div>');
+$('missionbtn').onclick=()=>panel('Ishlar va missiyalar','<div class="wallet">Ish haqi<strong>25 000 so‘m</strong></div><p>Shahar bo‘ylab 1 km masofa yuring va mukofot oling.</p><button class="appbtn" id="claimjob">Mukofotni olish</button><div class="line"><span>Bajarilgan topshiriqlar</span><b>'+completed+'</b></div>');
+$('closepanel').onclick=()=>$('phonepanel').style.display='none';
+$('panelbody').addEventListener('click',e=>{if(e.target.id==='pbank')$('bankbtn').click();if(e.target.id==='pjob')$('missionbtn').click();if(e.target.id==='pgarage')$('garagebtn').click();if(e.target.id==='pmap')panel('Xarita','<p>Hozircha Qo‘qon markazining soddalashtirilgan yo‘l xaritasi.</p>');if(e.target.id==='claimjob'){completed++;localStorage.setItem('qoqon_jobs',String(completed));addReward(25000,'Missiya mukofoti')}if(e.target.dataset.color){carColor=Number(e.target.dataset.color);localStorage.setItem('qoqon_carcolor',String(carColor));if(player){scene.remove(player);player=makeCar(carColor);player.position.set(0,0,4);scene.add(player)}panel('Garaj','<p>Avtomobil rangi saqlandi!</p>')}});
+
 function toast(){const t=$('toast');t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,650)}
 function spawnTraffic(){const car=makeCar([0xc33b32,0xe0b33c,0xe8e8df,0x287c5c,0x5b68b8][Math.floor(Math.random()*5)]);car.scale.setScalar(.9);car.position.set((Math.floor(Math.random()*3)-1)*4.2,.02,-115);scene.add(car);traffic.push(car)}
 function spawnCoin(){const o=new THREE.Mesh(new THREE.TorusGeometry(.48,.13,10,20),new THREE.MeshStandardMaterial({color:0xffc928,metalness:.65,roughness:.24,emissive:0x6a3900}));o.position.set((Math.floor(Math.random()*3)-1)*4.2,1.35,-110);scene.add(o);pickups.push(o)}
